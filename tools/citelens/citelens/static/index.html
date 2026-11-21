@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>citelens</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>citelens <small>共通参考文献ファインダー</small></h1>
+  <div id="health"></div>
+</header>
+
+<main>
+  <section id="input">
+    <div id="drop">PDFをここにドラッグ&ドロップ<br><small>またはクリックして選択</small>
+      <input type="file" id="file" accept="application/pdf" multiple hidden>
+    </div>
+    <form id="urlform">
+      <textarea id="urls" rows="3" placeholder="URL / arXiv ID / DOI（改行区切りで複数可）&#10;例: https://arxiv.org/abs/1706.03762"></textarea>
+      <button type="submit">追加</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>論文 <span id="paper-count"></span></h2>
+    <table id="papers"><thead><tr><th>#</th><th>タイトル / 入力元</th><th>状態</th><th>参考文献</th><th>引用</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <div class="bar">
+      <h2>共通参考文献 <span id="shared-count"></span></h2>
+      <label>引用している論文が <input type="number" id="minp" value="2" min="1" style="width:3.5em"> 本以上</label>
+      <input type="search" id="filter" placeholder="タイトル・著者で絞り込み">
+      <span class="spacer"></span>
+      <a id="dl-csv" class="btn" href="#">CSV</a>
+      <a id="dl-md" class="btn" href="#">Markdown</a>
+    </div>
+    <div class="bar small">
+      <label><input type="checkbox" id="clf-on"> 引用目的をローカルLLMで分類</label>
+      <select id="model"></select>
+      <span id="clf-state"></span>
+    </div>
+    <div id="shared"></div>
+  </section>
+</main>
+
+<dialog id="merge-dlg">
+  <form method="dialog">
+    <h3>同じ文献として統合</h3>
+    <p class="small">統合元: <span id="merge-src"></span></p>
+    <input type="search" id="merge-q" placeholder="統合先の参考文献を検索">
+    <ul id="merge-results"></ul>
+    <button value="cancel">閉じる</button>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

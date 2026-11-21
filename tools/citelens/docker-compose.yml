@@ -1,0 +1,7 @@
+services:
+  grobid:
+    image: grobid/grobid:0.8.2-crf
+    container_name: citelens-grobid
+    ports:
+      - "127.0.0.1:8070:8070"   # localhost only
+    restart: unless-stopped
