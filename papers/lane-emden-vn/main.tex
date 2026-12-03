@@ -1,0 +1,136 @@
+\documentclass[a4paper,12pt]{ltjsarticle}
+
+% ============================================================
+% フォント・言語
+% ============================================================
+\usepackage{luatexja}
+\usepackage{luatexja-fontspec}
+\setmainjfont{HaranoAjiMincho}[
+  UprightFont=*-Light,
+  BoldFont=*-Regular,
+]
+\setsansjfont{HaranoAjiGothic}[
+  UprightFont=*-Regular,
+  BoldFont=*-Medium,
+]
+
+% ============================================================
+% 数式
+% ============================================================
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+
+% ============================================================
+% 図表
+% ============================================================
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{subcaption}
+
+% ============================================================
+% コードリスティング
+% ============================================================
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny,
+  breaklines=true,
+  captionpos=b,
+}
+
+% ============================================================
+% 参考文献 (biblatex + biber)
+% ============================================================
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+
+% ============================================================
+% ハイパーリンク
+% ============================================================
+\usepackage[hidelinks]{hyperref}
+
+% ============================================================
+% 目次の深さ
+% ============================================================
+\setcounter{tocdepth}{3}
+
+% ============================================================
+% 定理環境
+% ============================================================
+\theoremstyle{definition}
+\newtheorem{definition}{定義}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{補題}
+\newtheorem{proposition}[theorem]{命題}
+\newtheorem{corollary}[theorem]{系}
+\newtheorem{remark}{注意}[section]
+
+% ============================================================
+% 表紙情報
+% ============================================================
+\newcommand{\thesistitle}{円環領域における Lane--Emden 方程式の\\Fourier--Bessel級数展開を用いた精度保証付き数値計算}
+\newcommand{\fiscalyear}{令和x年度}
+\newcommand{\submissiondate}{2027年3月}
+\newcommand{\supervisor}{関根 晃太\quad 准教授}  % 指導教員
+\newcommand{\university}{千葉工業大学\quad 情報科学部\quad 情報工学科}
+\newcommand{\studentid}{2331143}  % 学生番号
+\newcommand{\authorname}{宮﨑\quad 基}  % 氏名
+
+% ============================================================
+% 本文
+% ============================================================
+\begin{document}
+
+% --- 表紙 ---
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\large \fiscalyear}\\[1.5em]
+  {\large 卒業論文}\\[3em]
+  {\LARGE \thesistitle}\\[3em]
+  {\large \submissiondate}
+  \vfill
+  {\large 指導教員\quad \supervisor}\\[2em]
+  {\large \university}\\[2em]
+  {\large 学生番号\quad \studentid}\\[2em]
+  {\large \authorname}\\[2cm]
+\end{titlepage}
+
+% --- 目次 ---
+\tableofcontents
+\newpage
+
+\section{はじめに}\label{sec:intro}
+\input{chapters/ch1-intro}
+
+\newpage
+\section{準備}\label{sec:prelim}
+\input{chapters/ch2-prelim}
+
+\newpage
+\section{提案手法}\label{sec:method}
+\input{chapters/ch3-method}
+
+\newpage
+\section{数値実験}\label{sec:experiment}
+\input{chapters/ch4-experiment}
+
+\newpage
+\section{おわりに}\label{sec:conclusion}
+\input{chapters/ch5-conclusion}
+
+\newpage
+\section*{謝辞}
+\addcontentsline{toc}{section}{謝辞}
+\input{chapters/acknowledgement}
+
+\newpage
+\printbibliography[title={参考文献}]
+
+\newpage
+\appendix
+\section*{付録}\label{sec:appendix}
+\addcontentsline{toc}{section}{付録}
+
+\end{document}

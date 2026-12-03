@@ -1,0 +1,23 @@
+# LaTeX build artifacts
+*.aux
+*.log
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.bcf
+*.blg
+*.run.xml
+*.toc
+*.out
+*.lot
+*.lof
+*.nav
+*.snm
+*.vrb
+
+# PDF (generated output)
+papers/**/*.pdf
+
+# IDE
+.vscode/
