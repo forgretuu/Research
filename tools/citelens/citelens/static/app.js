@@ -74,7 +74,7 @@ function renderGroup(g) {
   const meta = [g.authors, g.year, g.venue, g.doi && `doi:${g.doi}`, g.arxiv && `arXiv:${g.arxiv}`].filter(Boolean).map(esc).join(" · ");
   const purposes = {};
   g.papers.forEach((p) => p.cites.forEach((c) => c.purpose && (purposes[c.purpose] = (purposes[c.purpose] || 0) + 1)));
-  const chips = g.locators.map((l) => `<span class="chip loc">📍${esc(l)}</span>`).join("") +
+  const chips = g.locators.map((l) => `<span class="chip loc" title="参考文献内の参照箇所">📍${esc(l)}</span>`).join("") +
     Object.entries(purposes).map(([k, n]) => `<span class="chip purpose">${esc(k)}${n > 1 ? ` ×${n}` : ""}</span>`).join("");
   const body = g.papers.map((p) => `
     <div class="pp">
@@ -86,9 +86,9 @@ function renderGroup(g) {
       ${p.cites.length ? p.cites.map((c) => `
         <div class="cite">${highlight(c)}
           <div class="tags">
-            ${c.section ? `<span>§ ${esc(c.section)}</span>` : ""}
-            ${c.page ? `<span>p.${c.page}</span>` : ""}
-            ${c.locator ? `<span class="warn">📍 ${esc(c.locator)}</span>` : ""}
+            ${c.section ? `<span>節: ${esc(c.section)}</span>` : ""}
+            ${c.page ? `<span>${c.page}ページ</span>` : ""}
+            ${c.locator ? `<span class="warn">📍 参照箇所: ${esc(c.locator)}</span>` : ""}
             ${c.purpose ? `<span class="chip purpose" title="${esc(c.purpose_reason)}">${esc(c.purpose)}</span> <span>${esc(c.purpose_reason)}</span>` : ""}
           </div></div>`).join("") : `<p class="muted small">本文中の引用箇所は検出されませんでした（参考文献リストのみ）</p>`}
     </div>`).join("");
@@ -162,15 +162,15 @@ $("#merge-results").onclick = async (e) => {
 async function loadStatus() {
   const s = await api("/api/status");
   $("#health").innerHTML =
-    `<span class="dot ${s.grobid ? "ok" : "err"}">GROBID ${s.grobid ? "稼働中" : "停止中"}</span>` +
-    `<span class="dot ${s.ollama_models.length ? "ok" : "muted"}">ollama ${s.ollama_models.length ? "稼働中" : "停止中"}</span>`;
+    `<span class="dot ${s.grobid ? "ok" : "err"}">論文解析（GROBID）${s.grobid ? "稼働中" : "停止中"}</span>` +
+    `<span class="dot ${s.ollama_models.length ? "ok" : "muted"}">ローカルLLM（ollama）${s.ollama_models.length ? "稼働中" : "停止中"}</span>`;
   const sel = $("#model");
   const opts = s.ollama_models.length ? s.ollama_models : [s.ollama_model];
   if (sel.options.length !== opts.length) sel.innerHTML = opts.map((m) => `<option>${esc(m)}</option>`).join("");
   if (document.activeElement !== sel) sel.value = s.ollama_model;
   $("#clf-on").checked = s.classify_enabled;
   $("#clf-state").className = "small muted";
-  $("#clf-state").textContent = !s.classify_enabled ? "" : !s.ollama_models.length ? "ollamaが起動していません（ollama serve）"
+  $("#clf-state").textContent = !s.classify_enabled ? "" : !s.ollama_models.length ? "ローカルLLMが起動していません（ターミナルで ollama serve）"
     : s.pending_classify ? `未分類 ${s.pending_classify} 件（共通文献の分から順に処理）` : "分類済み";
 }
 $("#clf-on").onchange = (e) => post("/api/settings", { classify_enabled: e.target.checked }).then(loadStatus);

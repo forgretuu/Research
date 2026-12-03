@@ -91,3 +91,42 @@ def test_label_resolution():
     assert _resolve("[C-Chu 1]", lower) == (["L:C-Chu 1"], [])
     s = "see [Gaw,§3] and refs"
     assert _bracket(s, s.index("§"), s.index("]") + 1) == (4, 12)
+
+
+def test_plaintext_markers():
+    from citelens.plaintext import MARK, _expand, _sentences
+    s = "中尾 [2] による研究を源流として，Plum [3, 定理 2.1]，大石 [1, 4-6] らによって発展してきた．次の文．"
+    ms = list(MARK.finditer(s))
+    assert [m.group(1) for m in ms] == ["2", "3", "1, 4-6"]
+    assert ms[1].group(2) == "定理 2.1"
+    assert _expand("1, 4-6") == [1, 4, 5, 6]
+    assert len(_sentences(s)) == 2
+    assert len(_sentences("By Thm 3.1 we get x. Then y.")) == 2
+
+
+def test_japanese_entry():
+    from citelens.plaintext import _fix_japanese
+    from citelens.tei import Ref
+    r = Ref(local_id="x", title="電気学会論文誌. A")
+    _fix_japanese(r, "上田皖亮. 非線形性に基づく確率統計現象. 電気学会論文誌. A, Vol. 98, No. 3, pp. 167–173, 1978.")
+    assert r.title == "非線形性に基づく確率統計現象" and r.authors == "上田皖亮" and r.year == 1978
+    r = Ref(local_id="y")
+    _fix_japanese(r, "高島陸斗．無限次元ガウスの消去法を用いた精度保証法．千葉工業大学，修士論文，2025．")
+    assert r.title == "無限次元ガウスの消去法を用いた精度保証法" and r.year == 2025
+
+
+def test_cluster_japanese():
+    from citelens.match import norm_title
+    assert norm_title("遅延 van der Pol-Duﬃng 方程式の精度保証付き数値計算") == "遅延 van der pol duffing 方程式の精度保証付き数値計算"
+    assert norm_title("精度保証付き 数値計算の基礎") == "精度保証付き数値計算の基礎"
+    assert norm_title("Résumé") == "resume" and norm_title("がく") == "がく"
+    refs = [
+        dict(id=1, paper_id=1, title="精度保証付き数値計算の基礎", year=2018, doi=None, arxiv=None, raw=None),
+        dict(id=2, paper_id=2, title="精度保証付き 数値計算の基礎", year=2018, doi=None, arxiv=None, raw=None),
+        dict(id=3, paper_id=3, title="遅延 van der pol-duffing 方程式の精度保証付き数値計算", year=2022,
+             doi=None, arxiv=None, raw=None),
+        dict(id=4, paper_id=1, title="Van der Pol Duffing", year=2022, doi=None, arxiv=None, raw=None),
+    ]
+    cl = cluster(refs)
+    assert cl[1] == cl[2]
+    assert cl[3] != cl[4]

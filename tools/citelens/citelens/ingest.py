@@ -52,9 +52,12 @@ def fetch_pdf(url: str, dest: Path) -> str:
     url = normalize_url(url)
     with httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": UA}) as c:
         for _ in range(2):
-            r = c.get(url)
+            try:
+                r = c.get(url)
+            except httpx.HTTPError as e:
+                raise FetchError(f"URLに接続できませんでした（ネット接続・URLを確認）: {url}") from e
             if r.status_code >= 400:
-                raise FetchError(f"HTTP {r.status_code}: {url}")
+                raise FetchError(f"URLにアクセスできませんでした（HTTP {r.status_code}）: {url}")
             if r.content[:5] == b"%PDF-":
                 dest.write_bytes(r.content)
                 return str(r.url)

@@ -14,9 +14,20 @@ RAW_THRESHOLD = 88
 def norm_title(t: str | None) -> str:
     if not t:
         return ""
-    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode() or t
-    t = re.sub(r"[^a-z0-9 ]+", " ", t.lower())
-    return re.sub(r"\s+", " ", t).strip()
+    t = unicodedata.normalize("NFKC", t).lower()
+    # drop accents on Latin letters, keep Japanese/Chinese characters as they are
+    d = unicodedata.normalize("NFKD", t)
+    t = unicodedata.normalize("NFKC", "".join(
+        c for i, c in enumerate(d) if not (unicodedata.combining(c) and i and d[i - 1] < "\u0250")))
+    t = re.sub(r"[^\w ]+|_", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    # spaces between CJK characters are layout noise
+    return re.sub(r"(?<=[\u3040-\u9fff]) (?=[\u3040-\u9fff])", "", t)
+
+
+def weight(t: str) -> int:
+    """Rough information length: a CJK character counts like ~3 Latin letters."""
+    return sum(3 if "\u3040" <= c <= "\u9fff" else 1 for c in t)
 
 
 class UF:
@@ -46,9 +57,9 @@ def title_variants(t: str | None) -> list[str]:
     out = [norm_title(t)]
     if t and ". " in t:
         tail = norm_title(t.rsplit(". ", 1)[1])
-        if len(tail) >= 12 and tail not in out:
+        if weight(tail) >= 12 and tail not in out:
             out.append(tail)
-    return [x for x in out if len(x) >= 12]
+    return [x for x in out if weight(x) >= 12]
 
 
 def cluster(refs: list[dict], merges=(), splits=()) -> dict[int, int]:
@@ -76,6 +87,8 @@ def cluster(refs: list[dict], merges=(), splits=()) -> dict[int, int]:
     blocks: dict[str, list] = defaultdict(list)
     for r, t in titled:
         words = [w for w in t.split() if len(w) > 3][:3]
+        if re.search(r"[\u3040-\u9fff]", t):  # Japanese titles have few spaces: block on prefix
+            words.append("^" + t.replace(" ", "")[:3])
         for w in words:
             blocks[w].append((r, t))
     seen_pairs = set()
@@ -90,12 +103,12 @@ def cluster(refs: list[dict], merges=(), splits=()) -> dict[int, int]:
                 seen_pairs.add(pair)
                 score = fuzz.token_sort_ratio(ti, tj)
                 # A long, identical title wins even when GROBID mis-read the year.
-                if score == 100 and len(ti) >= 30 or \
+                if score == 100 and weight(ti) >= 30 or \
                         score >= TITLE_THRESHOLD and _years_ok(ri.get("year"), rj.get("year")):
                     uf.union(ri["id"], rj["id"])
 
     # Refs whose title GROBID failed to extract: compare raw strings.
-    untitled = [r for r in active if len(norm_title(r.get("title"))) < 12 and r.get("raw")]
+    untitled = [r for r in active if weight(norm_title(r.get("title"))) < 12 and r.get("raw")]
     if untitled:
         others = [r for r in active if r.get("raw")]
         for u in untitled:

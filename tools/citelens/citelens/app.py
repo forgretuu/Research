@@ -15,12 +15,12 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import classify, grobid, ingest, labels, match, tei
+from . import classify, grobid, ingest, labels, match, plaintext, tei
 from .db import DB, PDF_DIR
 
 STATIC = Path(__file__).parent / "static"
 db = DB()
-app = FastAPI(title="citelens")
+app = FastAPI(title="共通参考文献ファインダー")
 wake = threading.Event()
 cwake = threading.Event()
 
@@ -42,12 +42,18 @@ def parse_worker():
                 ingest.fetch_pdf(p["source"], pdf)
                 db.x("UPDATE papers SET pdf_path=? WHERE id=?", (str(pdf), pid))
             db.x("UPDATE papers SET status='parsing' WHERE id=?", (pid,))
-            if not grobid.alive():
-                raise RuntimeError("GROBIDに接続できません（run.sh で起動しているか確認）")
-            xml = grobid.fulltext(pdf)
-            res = labels.apply(pdf, xml, tei.parse_tei(xml))
+            plaintext.check_text(pdf)
+            grobid.wait_ready()
+            res = None
+            if plaintext.is_japanese(pdf):
+                # GROBID's fulltext model is slow and weak on Japanese theses: read the text
+                # ourselves and only let GROBID parse the reference entries (seconds).
+                res = plaintext.parse(pdf)
+            if res is None or not res.refs:
+                xml = grobid.fulltext(pdf)
+                res = plaintext.apply(pdf, labels.apply(pdf, xml, tei.parse_tei(xml)))
             if not res.refs:
-                raise RuntimeError("参考文献を1件も検出できませんでした（スキャンPDFの可能性）")
+                raise RuntimeError("参考文献の一覧が見つかりませんでした（参考文献のない文書か、その部分が画像になっている可能性）")
             db.save_parse(pid, res.title, res.refs, res.cites)
             cwake.set()
         except Exception as e:  # noqa: BLE001 - surface any failure in the UI
@@ -116,6 +122,8 @@ def shared_ref_ids(min_papers: int = 2) -> list[int]:
 
 @app.on_event("startup")
 def _start():
+    # papers interrupted by a previous shutdown go back to the queue
+    db.x("UPDATE papers SET status='queued' WHERE status IN ('parsing','fetching')")
     threading.Thread(target=parse_worker, daemon=True).start()
     threading.Thread(target=classify_worker, daemon=True).start()
 
@@ -297,11 +305,11 @@ def _rows(min_papers: int):
         for p in g["papers"]:
             for c in p["cites"] or [{}]:
                 yield {
-                    "shared_ref": g["title"], "ref_authors": g["authors"], "ref_year": g["year"],
-                    "ref_doi": g["doi"], "n_citing_papers": g["n_papers"],
-                    "citing_paper": p["paper_title"], "section": c.get("section"), "page": c.get("page"),
-                    "locator": c.get("locator"), "purpose": c.get("purpose"),
-                    "purpose_reason": c.get("purpose_reason"), "sentence": c.get("sentence"),
+                    "共通参考文献": g["title"], "著者": g["authors"], "年": g["year"],
+                    "DOI": g["doi"], "引用している論文数": g["n_papers"],
+                    "引用元の論文": p["paper_title"], "節": c.get("section"), "ページ": c.get("page"),
+                    "参照箇所": c.get("locator"), "引用目的": c.get("purpose"),
+                    "目的の理由": c.get("purpose_reason"), "引用文": c.get("sentence"),
                 }
 
 
@@ -309,7 +317,7 @@ def _rows(min_papers: int):
 def export_csv(min_papers: int = 2):
     buf = io.StringIO()
     rows = list(_rows(min_papers))
-    w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else ["shared_ref"])
+    w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else ["共通参考文献"])
     w.writeheader()
     w.writerows(rows)
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
@@ -321,14 +329,14 @@ def export_md(min_papers: int = 2):
     lines = [f"# 共通参考文献（{min_papers}本以上が引用）", ""]
     for g in build_shared(min_papers):
         meta = ", ".join(str(x) for x in (g["authors"], g["year"], g["doi"] and f"doi:{g['doi']}") if x)
-        lines += [f"## {g['title']}  — {g['n_papers']}本", "", f"_{meta}_" if meta else "", ""]
+        lines += [f"## {g['title']}  — {g['n_papers']}本が引用", "", f"_{meta}_" if meta else "", ""]
         for p in g["papers"]:
             lines.append(f"### {p['paper_title']}")
             for c in p["cites"]:
                 s = c["sentence"]
                 s = s[:c["mark_start"]] + "**" + s[c["mark_start"]:c["mark_end"]] + "**" + s[c["mark_end"]:]
-                tags = " · ".join(x for x in (c["section"] and f"§{c['section']}", c["page"] and f"p.{c['page']}",
-                                              c["locator"] and f"📍{c['locator']}", c["purpose"]) if x)
+                tags = " · ".join(x for x in (c["section"] and f"節: {c['section']}", c["page"] and f"{c['page']}ページ",
+                                              c["locator"] and f"📍参照箇所: {c['locator']}", c["purpose"]) if x)
                 lines.append(f"- {s}" + (f"  \n  <sub>{tags}</sub>" if tags else ""))
             lines.append("")
     return PlainTextResponse("\n".join(lines), headers={
